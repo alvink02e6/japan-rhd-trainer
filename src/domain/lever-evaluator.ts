@@ -48,6 +48,43 @@ export function toggleRightStalkDirection(
   return evaluateLeverInput('right', next);
 }
 
+/**
+ * Resolves a vertical pointer swipe on the Japanese right-hand turn-signal stalk.
+ * UP (deltaY < 0) arms left turn signal; CENTER is off (null); DOWN (deltaY > 0) arms right turn signal.
+ */
+export function resolveRightStalkSwipe(
+  currentSignal: 'left' | 'right' | null,
+  deltaY: number,
+  travelPx = 36,
+  thresholdPx = 14,
+): { nextSignal: 'left' | 'right' | null; changed: boolean } {
+  if (Math.abs(deltaY) < thresholdPx) {
+    return { nextSignal: currentSignal, changed: false };
+  }
+
+  const startPos = currentSignal === 'left' ? -1 : currentSignal === 'right' ? 1 : 0;
+  const fullSweepThreshold = Math.max(20, travelPx) * 1.25;
+
+  let nextSignal: 'left' | 'right' | null = currentSignal;
+
+  if (startPos === 0) {
+    nextSignal = deltaY < 0 ? 'left' : 'right';
+  } else if (startPos === -1 && deltaY > 0) {
+    nextSignal = deltaY >= fullSweepThreshold ? 'right' : null;
+  } else if (startPos === 1 && deltaY < 0) {
+    nextSignal = Math.abs(deltaY) >= fullSweepThreshold ? 'left' : null;
+  }
+
+  return {
+    nextSignal,
+    changed: nextSignal !== currentSignal,
+  };
+}
+
+export function shouldTriggerLeftWiperSwipe(deltaY: number, thresholdPx = 12): boolean {
+  return Math.abs(deltaY) >= thresholdPx;
+}
+
 export function clampSemiAssistedOffset(
   currentOffsetMeters: number,
   steerDeltaMeters: number,

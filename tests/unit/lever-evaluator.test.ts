@@ -3,6 +3,8 @@ import {
   clampSemiAssistedOffset,
   evaluateLeverInput,
   evaluateWarmupTurnChoice,
+  resolveRightStalkSwipe,
+  shouldTriggerLeftWiperSwipe,
   toggleRightStalkDirection,
 } from '../../src/domain/lever-evaluator';
 
@@ -50,5 +52,28 @@ describe('Lever Reflex & Semi-Assisted Corridor Evaluator (US2 + T053)', () => {
     const cleanPass = evaluateWarmupTurnChoice('right', 'right', 'left-inbound');
     expect(cleanPass.passed).toBe(true);
     expect(cleanPass.mistakeType).toBeNull();
+  });
+
+  it('resolves vertical swipe gestures on right turn-signal stalk (UP=left, CENTER=off, DOWN=right)', () => {
+    expect(resolveRightStalkSwipe(null, -20)).toEqual({ nextSignal: 'left', changed: true });
+    expect(resolveRightStalkSwipe(null, 20)).toEqual({ nextSignal: 'right', changed: true });
+    expect(resolveRightStalkSwipe(null, -8)).toEqual({ nextSignal: null, changed: false });
+
+    // From armed left: short down cancels to null; full sweep down crosses to right
+    expect(resolveRightStalkSwipe('left', 24)).toEqual({ nextSignal: null, changed: true });
+    expect(resolveRightStalkSwipe('left', 48)).toEqual({ nextSignal: 'right', changed: true });
+    expect(resolveRightStalkSwipe('left', -24)).toEqual({ nextSignal: 'left', changed: false });
+
+    // From armed right: short up cancels to null; full sweep up crosses to left
+    expect(resolveRightStalkSwipe('right', -24)).toEqual({ nextSignal: null, changed: true });
+    expect(resolveRightStalkSwipe('right', -48)).toEqual({ nextSignal: 'left', changed: true });
+    expect(resolveRightStalkSwipe('right', 24)).toEqual({ nextSignal: 'right', changed: false });
+  });
+
+  it('detects left wiper stalk swipe above threshold and ignores sub-threshold jitter', () => {
+    expect(shouldTriggerLeftWiperSwipe(16)).toBe(true);
+    expect(shouldTriggerLeftWiperSwipe(-16)).toBe(true);
+    expect(shouldTriggerLeftWiperSwipe(6)).toBe(false);
+    expect(shouldTriggerLeftWiperSwipe(-5)).toBe(false);
   });
 });

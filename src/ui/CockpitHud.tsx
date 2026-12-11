@@ -1,5 +1,10 @@
+import { useRef, useState } from 'preact/hooks';
 import type { CheckpointType, ExitLaneChoice, SignalPhaseKeyframe } from '../domain/types';
 import type { StopSignMachineState } from '../domain/stop-sign-evaluator';
+import {
+  resolveRightStalkSwipe,
+  shouldTriggerLeftWiperSwipe,
+} from '../domain/lever-evaluator';
 
 export interface CockpitHudProps {
   checkpointIndex: number;
@@ -19,6 +24,7 @@ export interface CockpitHudProps {
   atTurnDecisionZone: boolean;
   onPressLeftStalk: () => void;
   onToggleRightStalk: (direction: 'left' | 'right') => void;
+  onSetRightStalk: (direction: 'left' | 'right' | null) => void;
   onSetDriving: (driving: boolean) => void;
   onNudgeLateral: (deltaMeters: number) => void;
   onSelectExitLane: (lane: ExitLaneChoice) => void;
@@ -43,6 +49,7 @@ export function CockpitHud({
   atTurnDecisionZone,
   onPressLeftStalk,
   onToggleRightStalk,
+  onSetRightStalk,
   onSetDriving,
   onNudgeLateral,
   onSelectExitLane,
@@ -53,6 +60,98 @@ export function CockpitHud({
     checkpointType === 'right-turn-wide' ||
     checkpointType === 'arrow-signal-right-turn';
   const expectedTurnDir = checkpointType === 'left-turn-small' ? 'left' : 'right';
+
+  // Left Wiper Stalk swipe state
+  const leftDragStartY = useRef<number | null>(null);
+  const leftCaptured = useRef<boolean>(false);
+  const suppressLeftClick = useRef<boolean>(false);
+  const [leftDragOffsetY, setLeftDragOffsetY] = useState<number>(0);
+
+  // Right Turn-Signal Stalk swipe state
+  const rightDragStartY = useRef<number | null>(null);
+  const rightCaptured = useRef<boolean>(false);
+  const suppressRightClick = useRef<boolean>(false);
+  const [rightDragOffsetY, setRightDragOffsetY] = useState<number>(0);
+
+  const rightBaseOffsetY = signalArmed === 'left' ? -24 : signalArmed === 'right' ? 24 : 0;
+  const rightVisualY = Math.max(-28, Math.min(28, rightBaseOffsetY + rightDragOffsetY));
+  const rightTiltDeg = -(rightVisualY / 28) * 14;
+
+  const leftVisualY = Math.max(-24, Math.min(24, leftDragOffsetY));
+  const leftTiltDeg = (leftVisualY / 24) * 14;
+
+  const handleLeftPointerDown = (e: PointerEvent) => {
+    leftDragStartY.current = e.clientY;
+    leftCaptured.current = false;
+    suppressLeftClick.current = false;
+  };
+
+  const handleLeftPointerMove = (e: PointerEvent) => {
+    if (leftDragStartY.current === null) return;
+    const deltaY = e.clientY - leftDragStartY.current;
+    if (!leftCaptured.current && Math.abs(deltaY) >= 6) {
+      leftCaptured.current = true;
+      try {
+        (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+      } catch {
+        // Ignore pointer capture failures on synthetic events
+      }
+    }
+    setLeftDragOffsetY(Math.max(-24, Math.min(24, deltaY)));
+  };
+
+  const handleLeftPointerEnd = (e: PointerEvent) => {
+    if (leftDragStartY.current === null) return;
+    const deltaY = e.clientY - leftDragStartY.current;
+    leftDragStartY.current = null;
+    leftCaptured.current = false;
+    setLeftDragOffsetY(0);
+    if (shouldTriggerLeftWiperSwipe(deltaY, 12)) {
+      suppressLeftClick.current = true;
+      setTimeout(() => {
+        suppressLeftClick.current = false;
+      }, 0);
+      onPressLeftStalk();
+    }
+  };
+
+  const handleRightPointerDown = (e: PointerEvent) => {
+    rightDragStartY.current = e.clientY;
+    rightCaptured.current = false;
+    suppressRightClick.current = false;
+  };
+
+  const handleRightPointerMove = (e: PointerEvent) => {
+    if (rightDragStartY.current === null) return;
+    const deltaY = e.clientY - rightDragStartY.current;
+    if (!rightCaptured.current && Math.abs(deltaY) >= 6) {
+      rightCaptured.current = true;
+      try {
+        (e.currentTarget as HTMLElement).setPointerCapture(e.pointerId);
+      } catch {
+        // Ignore pointer capture failures on synthetic events
+      }
+    }
+    setRightDragOffsetY(Math.max(-36, Math.min(36, deltaY)));
+  };
+
+  const handleRightPointerEnd = (e: PointerEvent) => {
+    if (rightDragStartY.current === null) return;
+    const deltaY = e.clientY - rightDragStartY.current;
+    rightDragStartY.current = null;
+    rightCaptured.current = false;
+    setRightDragOffsetY(0);
+    if (Math.abs(deltaY) >= 14) {
+      suppressRightClick.current = true;
+      setTimeout(() => {
+        suppressRightClick.current = false;
+      }, 0);
+      const { nextSignal, changed } = resolveRightStalkSwipe(signalArmed, deltaY, 36, 14);
+      if (changed) {
+        onSetRightStalk(nextSignal);
+      }
+    }
+  };
 
   return (
     <>
@@ -65,7 +164,7 @@ export function CockpitHud({
           right: '8px',
           display: 'flex',
           flexDirection: 'column',
-          gap: '6px',
+          gap: '5px',
           zIndex: 15,
           pointerEvents: 'none',
         }}
@@ -86,7 +185,7 @@ export function CockpitHud({
           <button
             type="button"
             class="touch-target"
-            style={{ minHeight: '38px', padding: '4px 10px', fontSize: '0.8rem' }}
+            style={{ minHeight: '36px', padding: '4px 10px', fontSize: '0.8rem' }}
             onClick={onExitDrill}
           >
             離開
@@ -95,12 +194,13 @@ export function CockpitHud({
 
         <div
           style={{
-            background: 'rgba(15, 23, 42, 0.88)',
-            border: '1px solid rgba(56, 189, 248, 0.45)',
+            background: 'rgba(15, 23, 42, 0.78)',
+            backdropFilter: 'blur(6px)',
+            border: '1px solid rgba(56, 189, 248, 0.4)',
             borderRadius: '10px',
-            padding: '8px 11px',
-            fontSize: '0.86rem',
-            lineHeight: 1.4,
+            padding: '7px 10px',
+            fontSize: '0.84rem',
+            lineHeight: 1.38,
             color: '#f1f5f9',
           }}
           data-testid="drill-instruction"
@@ -110,7 +210,7 @@ export function CockpitHud({
 
         {/* Live Signal / Actor Status Strip for Silent & Small-Screen Clarity */}
         {(signalPhase || oncomingCarConflict || pedestrianConflict) && (
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px' }}>
+          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '5px' }}>
             {signalPhase && signalPhase.mainLight !== 'off' && (
               <span class="badge badge-warn" data-testid="hud-signal-status">
                 號誌：
@@ -237,20 +337,48 @@ export function CockpitHud({
           </div>
         )}
 
-        {/* Core RHD Stalk & Pedal Row: Left Stalk (Wiper Trap!) | Drive/Brake | Right Stalk (Turn Signal!) */}
+        {/* Core RHD Sliding Stalks & Pedals: Left Wiper Stalk | Drive/Brake | Right Signal Stalk */}
         <div class="stalk-row">
-          <button
-            type="button"
-            class="touch-target"
+          {/* Left Stalk (Wiper Trap - symmetrical vertical slider) */}
+          <div
+            class={`stalk-slider ${wiperActive ? 'stalk-wiper-active' : ''}`}
             data-testid="left-wiper-stalk"
-            style={{ flexDirection: 'column', gap: '2px', padding: '8px 6px', fontSize: '0.84rem' }}
-            onClick={onPressLeftStalk}
+            role="button"
+            tabIndex={0}
+            aria-label="左側撥桿（方向盤左邊）"
+            onPointerDown={handleLeftPointerDown}
+            onPointerMove={handleLeftPointerMove}
+            onPointerUp={handleLeftPointerEnd}
+            onPointerCancel={handleLeftPointerEnd}
+            onClick={() => {
+              if (suppressLeftClick.current) {
+                suppressLeftClick.current = false;
+                return;
+              }
+              onPressLeftStalk();
+            }}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                onPressLeftStalk();
+              }
+            }}
           >
-            <span>🕹️ 左側撥桿</span>
-            <span style={{ fontSize: '0.72rem', color: 'var(--text-muted)' }}>方向盤左邊</span>
-          </button>
+            <span class="stalk-hint">↑ MIST · 上下滑</span>
+            <span class="stalk-title">🕹️ 左側撥桿</span>
+            <div class="stalk-track">
+              <div
+                class={`stalk-knob ${wiperActive ? 'wiper-armed' : ''}`}
+                style={{ transform: `translateY(${leftVisualY}px) rotate(${leftTiltDeg}deg)` }}
+              >
+                {wiperActive ? '💦 作動中' : '━ 方向盤左邊'}
+              </div>
+            </div>
+            <span class="stalk-hint">↓ INT · 誤觸測試</span>
+          </div>
 
-          <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px' }}>
+          {/* Center Pedals: Cruise Drive & Full Brake */}
+          <div class="pedal-stack">
             <button
               type="button"
               class={`touch-target ${!isBraking ? 'btn-primary' : ''}`}
@@ -271,27 +399,56 @@ export function CockpitHud({
             </button>
           </div>
 
+          {/* Right Stalk (Turn Signal - real Japanese RHD vertical sliding lever: UP=Left, CENTER=Off, DOWN=Right) */}
           <div
+            class={`stalk-slider ${signalArmed ? 'stalk-signal-active' : ''}`}
             data-testid="right-signal-stalk"
-            style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}
+            onPointerDown={handleRightPointerDown}
+            onPointerMove={handleRightPointerMove}
+            onPointerUp={handleRightPointerEnd}
+            onPointerCancel={handleRightPointerEnd}
           >
             <button
               type="button"
-              class={`touch-target ${signalArmed === 'left' ? 'btn-line' : ''}`}
+              class={`touch-target stalk-detent ${signalArmed === 'left' ? 'btn-line' : ''}`}
               data-testid="right-stalk-left-btn"
-              style={{ minHeight: '48px', padding: '6px 6px', fontSize: '0.78rem' }}
-              onClick={() => onToggleRightStalk('left')}
+              onClick={() => {
+                if (suppressRightClick.current) {
+                  suppressRightClick.current = false;
+                  return;
+                }
+                onToggleRightStalk('left');
+              }}
             >
-              {signalArmed === 'left' ? '🟢 左燈閃爍（點此關）' : '🕹️ 右桿：打左轉燈'}
+              {signalArmed === 'left' ? '🟢 左燈（上撥）' : '↑ 打左轉燈'}
             </button>
+
+            <div class="stalk-center-rail">
+              <div
+                class={`stalk-knob ${signalArmed ? 'armed' : ''}`}
+                style={{ transform: `translateY(${rightVisualY}px) rotate(${rightTiltDeg}deg)` }}
+              >
+                {signalArmed === 'left'
+                  ? '◀ 左轉閃爍'
+                  : signalArmed === 'right'
+                    ? '右轉閃爍 ▶'
+                    : '○ 上下滑動撥桿'}
+              </div>
+            </div>
+
             <button
               type="button"
-              class={`touch-target ${signalArmed === 'right' ? 'btn-line' : ''}`}
+              class={`touch-target stalk-detent ${signalArmed === 'right' ? 'btn-line' : ''}`}
               data-testid="right-stalk-right-btn"
-              style={{ minHeight: '48px', padding: '6px 6px', fontSize: '0.78rem' }}
-              onClick={() => onToggleRightStalk('right')}
+              onClick={() => {
+                if (suppressRightClick.current) {
+                  suppressRightClick.current = false;
+                  return;
+                }
+                onToggleRightStalk('right');
+              }}
             >
-              {signalArmed === 'right' ? '🟢 右燈閃爍（點此關）' : '🕹️ 右桿：打右轉燈'}
+              {signalArmed === 'right' ? '🟢 右燈（下撥）' : '↓ 打右轉燈'}
             </button>
           </div>
         </div>

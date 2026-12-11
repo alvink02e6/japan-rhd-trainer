@@ -373,6 +373,9 @@ export function DrillContainerView({
     pedestrianActive: trafficSnap.pedestrianConflict,
     actorCycleProgress: trafficSnap.actorCycleProgress,
     elapsedSec: totalElapsedMs / 1000,
+    speedKmh,
+    isBraking,
+    scenarioTier: scenario.tier,
   };
 
   useEffect(() => {
@@ -390,6 +393,14 @@ export function DrillContainerView({
 
   const handleToggleRightStalk = (direction: 'left' | 'right') => {
     const res = toggleRightStalkDirection(signalArmed, direction);
+    setSignalArmed(res.signalArmed);
+    sharedAudioSynth.playSignalTick();
+    showBanner('info', res.feedbackText, 1800);
+  };
+
+  const handleSetRightStalk = (nextSignal: 'left' | 'right' | null) => {
+    if (nextSignal === signalArmed) return;
+    const res = evaluateLeverInput('right', nextSignal);
     setSignalArmed(res.signalArmed);
     sharedAudioSynth.playSignalTick();
     showBanner('info', res.feedbackText, 1800);
@@ -500,6 +511,7 @@ export function DrillContainerView({
         atTurnDecisionZone={atTurnDecisionZone}
         onPressLeftStalk={handlePressLeftStalk}
         onToggleRightStalk={handleToggleRightStalk}
+        onSetRightStalk={handleSetRightStalk}
         onSetDriving={handleSetDriving}
         onNudgeLateral={handleNudgeLateral}
         onSelectExitLane={handleSelectExitLane}

@@ -118,4 +118,41 @@ test.describe('US2–US4: First-Person RHD Drills, Silent Parity, Urban Tomare &
     await expect(page.getByTestId('drill-summary-view')).toBeVisible();
     await expect(page.getByTestId('mistake-count-tomare-rolling-stop')).toHaveText('1 次');
   });
+
+  test('supports realistic vertical swipe gestures on left wiper stalk and right turn-signal stalk', async ({
+    page,
+  }) => {
+    await page.goto('/?render=2d');
+    await page.getByTestId('start-warmup-direct-btn').click();
+    await page.getByTestId('accept-disclaimer-btn').click();
+    await expect(page.getByTestId('drill-container-view')).toBeVisible();
+
+    const swipeVertical = async (testId: string, deltaY: number) => {
+      const box = await page.getByTestId(testId).boundingBox();
+      if (!box) throw new Error(`Missing boundingBox for ${testId}`);
+      const cx = box.x + box.width / 2;
+      const cy = box.y + box.height / 2;
+      await page.mouse.move(cx, cy);
+      await page.mouse.down();
+      await page.mouse.move(cx, cy + deltaY, { steps: 6 });
+      await page.mouse.up();
+    };
+
+    // 1. Swipe DOWN on left wiper stalk -> triggers dry wiper trap
+    await swipeVertical('left-wiper-stalk', 28);
+    await expect(page.getByTestId('wiper-visual-overlay')).toBeVisible();
+    await expect(page.getByTestId('hud-banner-wiper')).toContainText('按到雨刷了');
+
+    // 2. Swipe UP on right signal stalk -> arms left turn signal
+    await swipeVertical('right-signal-stalk', -28);
+    await expect(page.getByTestId('hud-banner-info')).toContainText('左轉方向燈');
+
+    // 3. Short swipe DOWN on right signal stalk -> cancels back to OFF
+    await swipeVertical('right-signal-stalk', 22);
+    await expect(page.getByTestId('hud-banner-info')).toContainText('關閉');
+
+    // 4. Swipe DOWN on right signal stalk -> arms right turn signal
+    await swipeVertical('right-signal-stalk', 28);
+    await expect(page.getByTestId('hud-banner-info')).toContainText('右轉方向燈');
+  });
 });

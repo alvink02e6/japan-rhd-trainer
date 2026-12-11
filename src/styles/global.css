@@ -295,7 +295,97 @@ body {
 
 .stalk-row {
   display: grid;
-  grid-template-columns: 1fr 1.2fr 1fr;
+  grid-template-columns: 1.05fr 0.95fr 1.15fr;
   gap: 8px;
   align-items: stretch;
+}
+
+.pedal-stack {
+  display: grid;
+  grid-template-rows: 1fr 1fr;
+  gap: 6px;
+}
+
+.stalk-slider {
+  position: relative;
+  background: linear-gradient(180deg, rgba(30, 41, 59, 0.95), rgba(15, 23, 42, 0.98));
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  border-radius: 12px;
+  padding: 5px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  align-items: stretch;
+  gap: 3px;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  cursor: ns-resize;
+}
+
+.stalk-slider.stalk-signal-active {
+  border-color: rgba(34, 197, 94, 0.65);
+  box-shadow: 0 0 12px rgba(34, 197, 94, 0.18);
+}
+
+.stalk-slider.stalk-wiper-active {
+  border-color: rgba(245, 158, 11, 0.85);
+  box-shadow: 0 0 12px rgba(245, 158, 11, 0.28);
+}
+
+.stalk-title {
+  text-align: center;
+  font-size: 0.78rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.stalk-hint {
+  text-align: center;
+  font-size: 0.66rem;
+  color: var(--text-muted);
+  line-height: 1.1;
+}
+
+.stalk-track,
+.stalk-center-rail {
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 28px;
+  border-radius: 8px;
+  background: rgba(2, 6, 23, 0.55);
+}
+
+.stalk-knob {
+  padding: 4px 6px;
+  border-radius: 8px;
+  background: linear-gradient(180deg, #475569, #334155);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  color: #f8fafc;
+  font-size: 0.7rem;
+  font-weight: 700;
+  text-align: center;
+  white-space: nowrap;
+  pointer-events: none;
+  transition: transform 0.09s ease-out, background 0.15s ease;
+}
+
+.stalk-knob.armed {
+  background: linear-gradient(180deg, #22c55e, #15803d);
+  border-color: #86efac;
+}
+
+.stalk-knob.wiper-armed {
+  background: linear-gradient(180deg, #f59e0b, #b45309);
+  border-color: #fde047;
+  color: #0f172a;
+}
+
+.touch-target.stalk-detent {
+  min-height: 48px;
+  padding: 5px 6px;
+  font-size: 0.76rem;
+  border-radius: 9px;
 }

@@ -24,7 +24,7 @@ export const DRILL_SCENARIOS: Record<DrillId, DrivingDrillScenario> = {
         id: 'wp-2-left-turn',
         type: 'left-turn-small',
         instruction:
-          '熱身 2/3：前方路口準備【左轉小彎】！請先點按「右側方向燈」（別按到左邊雨刷！），再選擇轉入左側順向車道。',
+          '熱身 2/3：前方路口準備【左轉小彎】！請將「右側撥桿」往上滑打左轉燈（小心別滑到左邊雨刷！），再選擇轉入左側順向車道。',
         distanceMeters: 42,
         requiresRightSignal: true,
         requiredExitLane: 'left-inbound',
@@ -33,7 +33,7 @@ export const DRILL_SCENARIOS: Record<DrillId, DrivingDrillScenario> = {
         id: 'wp-3-right-turn',
         type: 'right-turn-wide',
         instruction:
-          '熱身 3/3：前方路口準備【右轉大彎】！請用右手開啟右轉方向燈，跨越路口中心轉入目標道路【左側順向車道】。',
+          '熱身 3/3：前方路口準備【右轉大彎】！請將「右側撥桿」往下滑開啟右轉方向燈，跨越路口中心轉入目標道路【左側順向車道】。',
         distanceMeters: 46,
         requiresRightSignal: true,
         requiredExitLane: 'left-inbound',
